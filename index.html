@@ -1,38 +1,42 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bico do dia</title>
-    <link rel="stylesheet" href="css/style.css">
+    <title>Bico do Dia</title>
+    <style>
+        body { font-family: system-ui, sans-serif; background: #f6f7f9; color: #172033; margin: 0; display: grid; place-items: center; min-height: 100vh; }
+        main { background: #fff; max-width: 560px; margin: 16px; padding: 28px; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,.08); }
+        h1 { margin-top: 0; color: #FF6B00; }
+        code { background: #eef0f4; padding: 2px 6px; border-radius: 4px; }
+        pre { background: #172033; color: #fff; padding: 14px; border-radius: 8px; overflow-x: auto; }
+        a.btn { display: inline-block; background: #FF6B00; color: #fff; padding: 10px 18px; border-radius: 8px; text-decoration: none; font-weight: 600; }
+        [hidden] { display: none; }
+    </style>
 </head>
 <body>
+    <main>
+        <p id="verificando">Abrindo o Bico do Dia...</p>
 
-    <header class="header">
-        <img src="img/bico-do-dia.png" alt="Logo Bico do dia">
+        <section id="servidor-desligado" hidden>
+            <h1>Servidor desligado</h1>
+            <p>As 4 telas (Busca, Perfil, Entrar/Criar conta e Meu perfil) precisam do servidor ligado. Abra o terminal na pasta do projeto e rode:</p>
+            <pre>cd backend
+npm run dev</pre>
+            <p>Depois atualize esta página ou acesse <code>http://localhost:3000</code>.</p>
+            <p><a class="btn" href="http://localhost:3000">Abrir o sistema</a></p>
+            <p><small>A versão antiga desta página está em <code>index.antigo.html</code>.</small></p>
+        </section>
+    </main>
 
-        <nav class="nav-home">
-            <a href="#">Categorias</a>
-            <a href="#">Como Funciona</a>
-            <a href="#">Profissionais</a>
-        </nav>
-        <div class="div">
-            <button class="btn-entrar">Entrar</button>
-            <button class="btn-criar">Criar Conta</button>
-        </div>
-    </header>
-
-    <section class="secao1">
-        <div class="d1">
-            <p id="icone">Serviços perto para você</p>
-            <h2 class="servico">Precisou de um serviço?</h2>
-            <h2 class="servico">Achou quem faz.</h2>
-            <p>Encontre profissionais para pequenos serviços, reparos e necessidades do dia a dia.</p>
-        </div>
-        <div class="d2">
-            <input type="search" placeholder="O que você precisa?">
-        </div>
-    </section>
-    
+    <script>
+        const destino = 'http://localhost:3000/';
+        fetch(destino, { mode: 'no-cors' })
+            .then(() => location.replace(destino))
+            .catch(() => {
+                document.getElementById('verificando').hidden = true;
+                document.getElementById('servidor-desligado').hidden = false;
+            });
+    </script>
 </body>
 </html>

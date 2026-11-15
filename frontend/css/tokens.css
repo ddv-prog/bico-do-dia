@@ -1,0 +1,40 @@
+/* Cores e fontes do projeto (laranja #FF6B00 e azul-marinho #172033), com tema claro e escuro. */
+:root {
+  --bg: #F8FAFC;
+  --superficie: #FFFFFF;
+  --superficie-2: #EEF2F7;
+  --tinta: #172033;
+  --suave: #5B677C;
+  --linha: #E1E7EF;
+  --destaque: #FF6B00;
+  --sobre-destaque: #172033;
+  --destaque-fundo: #FFF0E5;
+  --destaque-texto: #B24500;
+  --ok: #17744A;
+  --perigo: #B42318;
+  --perigo-fundo: #FDECEA;
+  --whatsapp: #1FAF5A;
+  --sombra: 0 1px 2px rgba(23, 32, 51, .06), 0 8px 24px rgba(23, 32, 51, .06);
+  --fonte-titulo: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --fonte-corpo: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --raio: 14px;
+  --raio-campo: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    --bg: #0E1424;
+    --superficie: #161E33;
+    --superficie-2: #1E2842;
+    --tinta: #EAEEF6;
+    --suave: #9AA6BC;
+    --linha: #2A3553;
+    --destaque-fundo: #3A2414;
+    --destaque-texto: #FF9A52;
+    --ok: #5BD196;
+    --perigo: #FF8F85;
+    --perigo-fundo: #3A1E1E;
+    --sombra: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .3);
+    color-scheme: dark;
+  }
+}
