@@ -56,7 +56,7 @@ export class BuscaPage extends Pagina {
         <div class="filtros">
           <div>
             <div class="rotulo" id="rotulo-categorias">Categoria</div>
-            <div class="chips" id="chips-categorias" role="group" aria-labelledby="rotulo-categorias"></div>
+            <div class="carrossel" id="chips-categorias" role="group" aria-labelledby="rotulo-categorias"></div>
           </div>
           <div class="campo">
             <label for="filtro-cidade">Cidade</label>
@@ -113,7 +113,7 @@ export class BuscaPage extends Pagina {
       const chip = evento.target.closest('[data-categoria]');
       if (!chip) return;
       this.filtros.categoriaId = chip.dataset.categoria;
-      this.#desenharChips();
+      this.#marcarChips(); // só atualiza o destaque, para o carrossel não reiniciar
       this.#buscar();
     });
 
@@ -124,17 +124,34 @@ export class BuscaPage extends Pagina {
     });
   }
 
+  /**
+   * Carrossel infinito de categorias. A lista é repetida 4 vezes e a trilha anda
+   * metade do próprio tamanho (2 listas), então o laço não mostra emenda.
+   * Só a primeira cópia é lida por leitores de tela e recebe foco do teclado.
+   */
   #desenharChips() {
     const { categoriaId } = this.filtros;
-    const chip = (valor, rotulo, total) => html`
-      <button class="chip" type="button" data-categoria="${valor}" aria-pressed="${String(valor === categoriaId)}">
+    const chip = (valor, rotulo, total, copia) => html`
+      <button class="chip" type="button" data-categoria="${valor}" aria-pressed="${String(valor === categoriaId)}"${copia ? html` tabindex="-1"` : ''}>
         ${rotulo}${total === null ? '' : html` <small>${total}</small>`}
       </button>`;
 
-    desenhar(
-      this.container.querySelector('#chips-categorias'),
-      html`${chip('', 'Todas', null)}${this.categorias.map((c) => chip(c.id, c.nome, c.totalPrestadores))}`,
-    );
+    const lista = (copia) => html`<div class="carrossel-lista"${copia ? html` aria-hidden="true"` : ''}>
+      ${chip('', 'Todas', null, copia)}${this.categorias.map((c) => chip(c.id, c.nome, c.totalPrestadores, copia))}
+    </div>`;
+
+    const area = this.container.querySelector('#chips-categorias');
+    desenhar(area, html`<div class="carrossel-trilha">${lista(false)}${lista(true)}${lista(true)}${lista(true)}</div>`);
+
+    // Velocidade constante: quanto mais categorias, mais tempo para dar a volta.
+    area.style.setProperty('--duracao', `${(this.categorias.length + 1) * 6}s`);
+  }
+
+  #marcarChips() {
+    const { categoriaId } = this.filtros;
+    this.container.querySelectorAll('#chips-categorias [data-categoria]').forEach((chip) => {
+      chip.setAttribute('aria-pressed', String(chip.dataset.categoria === categoriaId));
+    });
   }
 
   #desenharCidades(cidades) {
@@ -147,7 +164,7 @@ export class BuscaPage extends Pagina {
     this.filtros = { texto: '', categoriaId: '', cidade: '' };
     this.container.querySelector('#busca-texto').value = '';
     this.container.querySelector('#filtro-cidade').value = '';
-    this.#desenharChips();
+    this.#marcarChips();
     this.#buscar();
   }
 

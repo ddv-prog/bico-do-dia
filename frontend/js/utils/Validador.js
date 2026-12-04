@@ -35,6 +35,9 @@ export class Validador {
 
     if (dados.tipo === 'PRESTADOR') {
       if (!dados.categoriaId) erros.categoriaId = 'Escolha uma categoria.';
+      if (dados.categoriaId === 'OUTRA' && String(dados.novaCategoria ?? '').trim().length < 3) {
+        erros.novaCategoria = 'Informe sua profissão, como Mecânico.';
+      }
       if (String(dados.cidade ?? '').trim().length < 2) erros.cidade = 'Informe a cidade onde você atende.';
       if (!Validador.#telefoneValido(dados.telefone)) {
         erros.telefone = 'Informe o telefone com DDD, por exemplo (11) 90000-0000.';

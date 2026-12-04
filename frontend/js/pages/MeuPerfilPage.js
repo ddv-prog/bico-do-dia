@@ -30,7 +30,7 @@ export class MeuPerfilPage extends Pagina {
 
       if (usuario.tipo === 'PRESTADOR') await this.#montarPrestador(container);
       else if (usuario.tipo === 'CLIENTE') this.#montarCliente(container);
-      else this.#montarAdmin(container);
+      else this.contexto.navegar('#/admin'); // o administrador trabalha na tela de moderação
     } catch (erro) {
       if (!this.ativa) return;
       desenhar(container, Estados.erroDePagina(erro.message));
@@ -47,6 +47,19 @@ export class MeuPerfilPage extends Pagina {
     const categorias = await this.contexto.servicos.categorias.listar();
     if (!this.ativa) return;
 
+    // A categoria do prestador pode estar em análise (ou ter sido recusada) e então não vem na lista pública:
+    // incluímos ela no seletor para salvar o perfil não trocar a categoria sem querer.
+    const opcoesCategoria = categorias.map((c) => ({ valor: c.id, rotulo: c.nome }));
+    if (!opcoesCategoria.some((o) => o.valor === p.categoria.id)) {
+      const situacao = p.categoria.status === 'PENDENTE' ? 'em análise' : 'não aprovada';
+      opcoesCategoria.unshift({ valor: p.categoria.id, rotulo: `${p.categoria.nome} (${situacao})` });
+    }
+    const aprovada = p.categoria.status === 'APROVADA';
+    const avisoCategoria = {
+      PENDENTE: html`<div class="alerta alerta-info" role="status">Sua profissão "${p.categoria.nome}" está em análise. Seu perfil aparece nas buscas assim que ela for aprovada.</div>`,
+      REJEITADA: html`<div class="alerta" role="alert">A profissão "${p.categoria.nome}" não foi aprovada. Escolha uma categoria da lista abaixo para voltar às buscas.</div>`,
+    }[p.categoria.status] ?? '';
+
     desenhar(container, html`<div class="conteudo-pagina">
       <div class="cabecalho-pagina com-acao">
         <div><h1>Meu perfil profissional</h1><p>É assim que os clientes encontram você nas buscas.</p></div>
@@ -54,12 +67,15 @@ export class MeuPerfilPage extends Pagina {
       </div>
 
       <form class="painel pilha" id="form-perfil" novalidate>
-        <div class="painel-topo"><h2>Dados do perfil</h2><span class="situacao">Visível nas buscas</span></div>
+        <div class="painel-topo"><h2>Dados do perfil</h2>${aprovada
+    ? html`<span class="situacao">Visível nas buscas</span>`
+    : html`<span class="situacao situacao-pendente">Fora das buscas por enquanto</span>`}</div>
+        ${avisoCategoria}
         <div class="duas-colunas">
           ${Formulario.campo({ prefixo: 'perfil', nome: 'nome', rotulo: 'Nome profissional', valor: p.nome, atributos: { maxlength: 150 } })}
           ${Formulario.selecao({
             prefixo: 'perfil', nome: 'categoriaId', rotulo: 'Categoria', valor: p.categoria.id,
-            opcoes: categorias.map((c) => ({ valor: c.id, rotulo: c.nome })),
+            opcoes: opcoesCategoria,
           })}
         </div>
         <div class="duas-colunas">
@@ -109,6 +125,7 @@ export class MeuPerfilPage extends Pagina {
 
       Formulario.ocupado(form, true, 'Salvando...');
       try {
+        const statusAntes = this.prestador.categoria.status;
         this.prestador = await this.contexto.servicos.prestadores.atualizarPerfil({
           ...dados,
           experienciaAnos: dados.experienciaAnos === '' ? 0 : Number(dados.experienciaAnos),
@@ -118,7 +135,12 @@ export class MeuPerfilPage extends Pagina {
           nome: this.prestador.nome,
           telefone: this.prestador.telefone,
         });
-        this.contexto.aviso('Perfil salvo. As alterações já aparecem nas buscas.');
+        const aprovadaAgora = this.prestador.categoria.status === 'APROVADA';
+        this.contexto.aviso(aprovadaAgora
+          ? 'Perfil salvo. As alterações já aparecem nas buscas.'
+          : 'Perfil salvo. Ele aparece nas buscas assim que sua categoria for aprovada.');
+        // Trocou de uma categoria não aprovada para uma aprovada: redesenha para sumir o aviso.
+        if (statusAntes !== this.prestador.categoria.status) await this.#montarPrestador(this.container);
       } catch (erro) {
         if (!this.ativa) return;
         if (erro.campos) Formulario.mostrarErros(form, erro.campos);
@@ -219,14 +241,5 @@ export class MeuPerfilPage extends Pagina {
         Formulario.ocupado(form, false);
       }
     });
-  }
-
-  // ---------- administrador ----------
-
-  #montarAdmin(container) {
-    desenhar(container, html`<div class="conteudo-pagina">
-      <div class="cabecalho-pagina"><h1>Conta de administrador</h1>
-        <p>O painel administrativo (usuários, categorias e moderação) chega nas próximas versões.</p></div>
-    </div>`);
   }
 }

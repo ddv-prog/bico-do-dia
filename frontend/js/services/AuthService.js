@@ -13,7 +13,7 @@ export class AuthService {
   async cadastrar(dados) {
     const resposta = await this.api.post('/auth/cadastro', dados);
     this.sessao.iniciar(resposta);
-    return resposta.usuario;
+    return resposta; // { usuario, categoriaEmAnalise }
   }
 
   /** Usuário + perfil de prestador (se houver) do token atual. */

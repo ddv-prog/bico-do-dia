@@ -64,7 +64,7 @@ export class AuthPage extends Pagina {
       try {
         const usuario = await this.contexto.servicos.auth.entrar(dados.email.trim(), dados.senha);
         this.contexto.aviso(`Você entrou como ${usuario.nome.split(' ')[0]}.`);
-        this.contexto.navegar(usuario.tipo === 'CLIENTE' ? '#/busca' : '#/meu-perfil');
+        this.contexto.navegar({ CLIENTE: '#/busca', ADMIN: '#/admin' }[usuario.tipo] ?? '#/meu-perfil');
       } catch (erro) {
         if (!this.ativa) return;
         Formulario.ocupado(form, false);
@@ -88,7 +88,8 @@ export class AuthPage extends Pagina {
     if (!this.ativa) return;
 
     const opcoesCategoria = [{ valor: '', rotulo: 'Escolha uma categoria' },
-      ...categorias.map((c) => ({ valor: c.id, rotulo: c.nome }))];
+      ...categorias.map((c) => ({ valor: c.id, rotulo: c.nome })),
+      { valor: 'OUTRA', rotulo: 'Outra (informar minha profissão)' }];
 
     desenhar(area, html`
       <h1>Criar conta</h1>
@@ -111,6 +112,9 @@ export class AuthPage extends Pagina {
             ${Formulario.selecao({ prefixo: 'cad', nome: 'categoriaId', rotulo: 'Categoria', opcoes: opcoesCategoria })}
             ${Formulario.campo({ prefixo: 'cad', nome: 'cidade', rotulo: 'Cidade', atributos: { autocomplete: 'address-level2', maxlength: 100 } })}
           </div>
+          <div id="campo-outra-categoria" hidden>
+            ${Formulario.campo({ prefixo: 'cad', nome: 'novaCategoria', rotulo: 'Qual é a sua profissão?', dica: 'Ela passa por uma análise antes de aparecer na lista de categorias.', atributos: { maxlength: 60, placeholder: 'Ex.: Mecânico' } })}
+          </div>
           ${Formulario.campo({ prefixo: 'cad', nome: 'telefone', rotulo: 'Telefone com DDD (WhatsApp)', tipo: 'tel', atributos: { inputmode: 'tel', autocomplete: 'tel', placeholder: '(11) 90000-0000' } })}
           ${Formulario.areaTexto({ prefixo: 'cad', nome: 'descricao', rotulo: 'Sobre você e seu trabalho', atributos: { maxlength: 1000, placeholder: 'Conte o que você faz, onde atende e há quanto tempo.' } })}
         </div>
@@ -123,8 +127,14 @@ export class AuthPage extends Pagina {
     const form = area.querySelector('#form-cadastro');
     const camposPrestador = area.querySelector('#campos-prestador');
 
+    const campoOutra = area.querySelector('#campo-outra-categoria');
+
     this.ouvir(form, 'change', (evento) => {
       if (evento.target.name === 'tipo') camposPrestador.hidden = evento.target.value !== 'PRESTADOR';
+      if (evento.target.name === 'categoriaId') {
+        campoOutra.hidden = evento.target.value !== 'OUTRA';
+        if (!campoOutra.hidden) campoOutra.querySelector('input').focus();
+      }
     });
 
     this.ouvir(form, 'submit', async (evento) => {
@@ -140,6 +150,7 @@ export class AuthPage extends Pagina {
           telefone: valores.telefone,
           descricao: valores.descricao.trim(),
         });
+        if (dados.categoriaId === 'OUTRA') dados.novaCategoria = valores.novaCategoria.trim();
       }
 
       const erros = Validador.cadastro(dados);
@@ -148,10 +159,14 @@ export class AuthPage extends Pagina {
 
       Formulario.ocupado(form, true, 'Criando conta...');
       try {
-        const usuario = await this.contexto.servicos.auth.cadastrar(dados);
-        this.contexto.aviso(usuario.tipo === 'PRESTADOR'
+        const { usuario, categoriaEmAnalise } = await this.contexto.servicos.auth.cadastrar(dados);
+        let aviso = usuario.tipo === 'PRESTADOR'
           ? 'Conta criada. Complete seu perfil para aparecer melhor nas buscas.'
-          : 'Conta criada. Bem-vindo ao Bico do Dia!');
+          : 'Conta criada. Bem-vindo ao Bico do Dia!';
+        if (categoriaEmAnalise) {
+          aviso = 'Conta criada. Sua profissão foi enviada para análise e você aparece nas buscas assim que ela for aprovada.';
+        }
+        this.contexto.aviso(aviso);
         this.contexto.navegar(usuario.tipo === 'PRESTADOR' ? '#/meu-perfil' : '#/busca');
       } catch (erro) {
         if (!this.ativa) return;

@@ -218,3 +218,54 @@ textarea { min-height: 110px; resize: vertical; }
 
 .situacao { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ok); }
 .situacao::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); }
+
+/* ---------- carrossel de categorias (busca) ---------- */
+/* Moldura igual à da barra de busca; as categorias usam o laranja do botão Buscar. */
+.carrossel {
+  overflow: hidden;
+  background: var(--superficie);
+  border: 1px solid var(--linha);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  padding: 8px 0;
+}
+.carrossel-trilha {
+  display: flex;
+  width: max-content;
+  animation: carrossel-andar var(--duracao, 60s) linear infinite;
+}
+.carrossel-lista { display: flex; gap: 8px; padding-right: 8px; }
+.carrossel:hover .carrossel-trilha,
+.carrossel:focus-within .carrossel-trilha { animation-play-state: paused; }
+@keyframes carrossel-andar { to { transform: translateX(-50%); } }
+
+.carrossel .chip {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 700;
+  color: var(--sobre-destaque);
+  background: var(--destaque);
+  border-color: var(--destaque);
+}
+.carrossel .chip small { color: var(--sobre-destaque); opacity: .75; }
+.carrossel .chip:hover { background: #FF8126; border-color: #FF8126; }
+.carrossel .chip:focus-visible { outline: 3px solid var(--destaque); outline-offset: 2px; }
+/* categoria escolhida: invertida, para destacar do resto */
+.carrossel .chip[aria-pressed="true"] { background: var(--tinta); color: var(--bg); border-color: var(--tinta); }
+.carrossel .chip[aria-pressed="true"] small { color: inherit; opacity: .8; }
+
+/* quem prefere menos movimento vê a lista parada, em várias linhas */
+@media (prefers-reduced-motion: reduce) {
+  .carrossel { padding: 10px; }
+  .carrossel-trilha { animation: none; width: auto; }
+  .carrossel-lista { flex-wrap: wrap; }
+  .carrossel-lista[aria-hidden="true"] { display: none; }
+}
+
+/* ---------- moderação de categorias e aviso de perfil fora das buscas ---------- */
+.acoes-linha { display: flex; flex-wrap: wrap; gap: 8px; }
+.lista-servicos.moderacao li { align-items: center; flex-wrap: wrap; }
+.moderacao .titulo-servico { min-width: 0; }
+.moderacao .titulo-servico span { display: block; font-size: 13px; color: var(--suave); margin-top: 2px; }
+.situacao-pendente { color: var(--destaque-texto); }
+.situacao-pendente::before { background: var(--destaque); }

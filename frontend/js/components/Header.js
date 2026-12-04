@@ -21,7 +21,9 @@ export class Header {
 
     const acoes = sessao.logado
       ? html`<span class="ola">Olá, ${usuario.nome.split(' ')[0]}</span>
-             <a class="botao botao-contorno botao-pequeno" href="#/meu-perfil">${usuario.tipo === 'PRESTADOR' ? 'Meu perfil' : 'Minha conta'}</a>
+             ${usuario.tipo === 'ADMIN'
+    ? html`<a class="botao botao-contorno botao-pequeno" href="#/admin">Moderação</a>`
+    : html`<a class="botao botao-contorno botao-pequeno" href="#/meu-perfil">${usuario.tipo === 'PRESTADOR' ? 'Meu perfil' : 'Minha conta'}</a>`}
              <button class="botao botao-discreto botao-pequeno" type="button" data-sair>Sair</button>`
       : html`<a class="botao botao-contorno" href="#/entrar">Entrar</a>
              <a class="botao botao-principal" href="#/cadastro">Criar conta</a>`;

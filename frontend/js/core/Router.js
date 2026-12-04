@@ -8,6 +8,7 @@ import { desenhar } from '../utils/dom.js';
  * Cada rota tem um nível de acesso:
  *   publico   qualquer pessoa
  *   logado    só quem entrou (senão vai para a tela de entrar)
+ *   admin     só o administrador (outros perfis voltam para a busca)
  *   visitante só quem NÃO entrou (quem já entrou vai para "Meu perfil")
  */
 export class Router {
@@ -45,7 +46,7 @@ export class Router {
 
   /** Se a sessão acabar com a tela privada aberta, volta para o login. */
   revalidarAcesso() {
-    if (this.rotaAtual?.acesso === 'logado' && !this.contexto.sessao.logado) {
+    if (['logado', 'admin'].includes(this.rotaAtual?.acesso) && !this.contexto.sessao.logado) {
       this.contexto.mensagemEntrada = 'Sua sessão terminou. Entre novamente para continuar.';
       this.navegar('#/entrar');
     }
@@ -78,6 +79,15 @@ export class Router {
     if (rota.acesso === 'logado' && !sessao.logado) {
       this.contexto.mensagemEntrada ??= 'Entre na sua conta para acessar essa página.';
       this.navegar('#/entrar');
+      return;
+    }
+    if (rota.acesso === 'admin' && sessao.tipo !== 'ADMIN') {
+      if (sessao.logado) {
+        this.navegar('#/busca');
+      } else {
+        this.contexto.mensagemEntrada ??= 'Entre na sua conta para acessar essa página.';
+        this.navegar('#/entrar');
+      }
       return;
     }
     if (rota.acesso === 'visitante' && sessao.logado) {
