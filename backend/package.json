@@ -13,6 +13,7 @@
     "db:migrar": "node --env-file=.env scripts/migrar.js",
     "db:seed": "node --env-file=.env scripts/seed.js",
     "db:seed:demo": "node --env-file=.env scripts/seed.js --demo",
+    "db:admin:redefinir": "node --env-file=.env scripts/seed.js --redefinir-admin",
     "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {

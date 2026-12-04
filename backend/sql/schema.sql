@@ -26,8 +26,14 @@ CREATE TABLE IF NOT EXISTS categorias (
   nome      VARCHAR(100) NOT NULL UNIQUE,
   descricao TEXT,
   ativo     BOOLEAN      NOT NULL DEFAULT TRUE,
+  status    VARCHAR(20)  NOT NULL DEFAULT 'APROVADA'
+            CHECK (status IN ('PENDENTE', 'APROVADA', 'REJEITADA')),
   criado_em TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Bancos criados antes da moderação ganham a coluna; as categorias que já existiam ficam APROVADAS.
+ALTER TABLE categorias ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'APROVADA'
+  CHECK (status IN ('PENDENTE', 'APROVADA', 'REJEITADA'));
 
 CREATE TABLE IF NOT EXISTS prestadores (
   id                UUID         PRIMARY KEY DEFAULT gen_random_uuid(),

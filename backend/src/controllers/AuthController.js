@@ -9,8 +9,8 @@ export class AuthController {
   }
 
   cadastrar = async (req, reply) => {
-    const usuario = await this.authService.cadastrar(req.body);
-    return reply.code(201).send(this.respostaDeSessao(usuario));
+    const { usuario, categoriaEmAnalise } = await this.authService.cadastrar(req.body);
+    return reply.code(201).send({ ...this.respostaDeSessao(usuario), categoriaEmAnalise });
   };
 
   entrar = async (req) => {

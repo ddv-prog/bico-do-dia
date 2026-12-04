@@ -90,6 +90,57 @@ describe('cadastro e login', () => {
     assert.equal(total, 0);
   });
 
+  test('profissão digitada em "Outra" cria categoria pendente e esconde o prestador até a aprovação', async () => {
+    const r = await chamar(ctx.app, 'POST', '/api/auth/cadastro', {
+      corpo: novoPrestador({ email: 'mec@teste.com', nome: 'Zeca Mecânico', categoriaId: 'OUTRA', novaCategoria: '  MECÂNICO ' }),
+    });
+    assert.equal(r.status, 201);
+    assert.equal(r.corpo.categoriaEmAnalise, true);
+
+    const lista = await chamar(ctx.app, 'GET', '/api/categorias');
+    assert.equal(lista.corpo.categorias.some((c) => c.nome === 'Mecânico'), false, 'pendente não aparece na lista pública');
+    const busca = await chamar(ctx.app, 'GET', '/api/prestadores?q=zeca');
+    assert.equal(busca.corpo.prestadores.length, 0, 'prestador com categoria pendente não aparece nas buscas');
+
+    const eu = await chamar(ctx.app, 'GET', '/api/auth/eu', { token: r.corpo.token });
+    assert.equal(eu.corpo.prestador.categoria.nome, 'Mecânico');
+    assert.equal(eu.corpo.prestador.categoria.status, 'PENDENTE');
+  });
+
+  test('"Outra" com profissão já pendente reaproveita a categoria, sem duplicar', async () => {
+    const r = await chamar(ctx.app, 'POST', '/api/auth/cadastro', {
+      corpo: novoPrestador({ email: 'mec2@teste.com', nome: 'Rui Mecânico', categoriaId: 'OUTRA', novaCategoria: 'mecanico' }),
+    });
+    assert.equal(r.status, 201);
+    assert.equal(r.corpo.categoriaEmAnalise, true);
+    const [{ total }] = await ctx.db.consultar("SELECT COUNT(*)::int AS total FROM categorias WHERE nome ILIKE 'mec%nico'");
+    assert.equal(total, 1);
+  });
+
+  test('"Outra" com profissão que já é aprovada usa a existente e não precisa de análise', async () => {
+    const r = await chamar(ctx.app, 'POST', '/api/auth/cadastro', {
+      corpo: novoPrestador({ email: 'eva@teste.com', nome: 'Eva Eletricista', cidade: 'Jundiaí', categoriaId: 'OUTRA', novaCategoria: 'ELETRICA' }),
+    });
+    assert.equal(r.status, 201);
+    assert.equal(r.corpo.categoriaEmAnalise, false);
+    const [{ total }] = await ctx.db.consultar("SELECT COUNT(*)::int AS total FROM categorias WHERE nome ILIKE 'el%trica'");
+    assert.equal(total, 1);
+    const busca = await chamar(ctx.app, 'GET', '/api/prestadores?q=eva');
+    assert.equal(busca.corpo.prestadores.length, 1);
+  });
+
+  test('"Outra" sem profissão ou com texto inválido é recusada', async () => {
+    for (const novaCategoria of [undefined, '', 'ab', '123 456', '<script>alert(1)</script>', 'a'.repeat(61)]) {
+      const r = await chamar(ctx.app, 'POST', '/api/auth/cadastro', {
+        corpo: novoPrestador({ email: 'invalido@teste.com', categoriaId: 'OUTRA', novaCategoria }),
+      });
+      assert.equal(r.status, 400, `deveria recusar: ${novaCategoria}`);
+      assert.ok(r.corpo.erro.campos.novaCategoria);
+    }
+    const [{ total }] = await ctx.db.consultar("SELECT COUNT(*)::int AS total FROM usuarios WHERE email = 'invalido@teste.com'");
+    assert.equal(total, 0);
+  });
+
   test('login correto devolve token; GET /auth/eu mostra o perfil', async () => {
     const login = await chamar(ctx.app, 'POST', '/api/auth/login', { corpo: { email: 'beto@teste.com', senha: 'abcdef' } });
     assert.equal(login.status, 200);
@@ -314,5 +365,137 @@ describe('limite de tentativas', () => {
     } finally {
       await outro.fechar();
     }
+  });
+});
+
+describe('aprovação de categorias novas', () => {
+  let tokenAdmin;
+  let tokenZeca;
+  let idMecanico;
+
+  const entrar = async (email, senha) => (await chamar(ctx.app, 'POST', '/api/auth/login', { corpo: { email, senha } })).corpo.token;
+
+  before(async () => {
+    await ctx.seeder.administrador({ nome: 'Admin', email: 'admin@teste.com', senha: 'admin123' });
+    tokenAdmin = await entrar('admin@teste.com', 'admin123');
+    tokenZeca = await entrar('mec@teste.com', 'abcdef');
+  });
+
+  test('só o administrador vê as categorias pendentes', async () => {
+    assert.equal((await chamar(ctx.app, 'GET', '/api/admin/categorias/pendentes')).status, 401);
+    assert.equal((await chamar(ctx.app, 'GET', '/api/admin/categorias/pendentes', { token: tokenZeca })).status, 403);
+
+    const r = await chamar(ctx.app, 'GET', '/api/admin/categorias/pendentes', { token: tokenAdmin });
+    assert.equal(r.status, 200);
+    const mecanico = r.corpo.categorias.find((c) => c.nome === 'Mecânico');
+    assert.ok(mecanico);
+    assert.equal(mecanico.totalPrestadores, 2);
+    assert.match(mecanico.prestadores, /Zeca Mecânico/);
+    idMecanico = mecanico.id;
+  });
+
+  test('cliente e prestador não conseguem aprovar nem rejeitar', async () => {
+    for (const acao of ['aprovar', 'rejeitar']) {
+      const r = await chamar(ctx.app, 'POST', `/api/admin/categorias/${idMecanico}/${acao}`, { token: tokenZeca });
+      assert.equal(r.status, 403);
+    }
+  });
+
+  test('prestador com categoria em análise continua podendo editar o perfil', async () => {
+    const eu = await chamar(ctx.app, 'GET', '/api/auth/eu', { token: tokenZeca });
+    const p = eu.corpo.prestador;
+    const r = await chamar(ctx.app, 'PUT', '/api/prestadores/eu', {
+      token: tokenZeca,
+      corpo: {
+        nome: p.nome, categoriaId: p.categoria.id, cidade: 'Campinas', uf: 'SP', telefone: '(19) 98888-7777',
+        experienciaAnos: 4, descricao: 'Mecânica geral, troca de óleo, freios e suspensão.',
+      },
+    });
+    assert.equal(r.status, 200);
+    assert.equal(r.corpo.prestador.categoria.status, 'PENDENTE');
+  });
+
+  test('não dá para trocar para uma categoria que ainda está pendente', async () => {
+    const eva = await entrar('eva@teste.com', 'abcdef');
+    const r = await chamar(ctx.app, 'PUT', '/api/prestadores/eu', {
+      token: eva,
+      corpo: {
+        nome: 'Eva Eletricista', categoriaId: idMecanico, cidade: 'Jundiaí', uf: 'SP', telefone: '(19) 98888-7777',
+        experienciaAnos: 2, descricao: 'Instalações elétricas residenciais com segurança.',
+      },
+    });
+    assert.equal(r.status, 400);
+    assert.ok(r.corpo.erro.campos.categoriaId);
+  });
+
+  test('aprovar põe a categoria na lista pública e devolve os prestadores às buscas', async () => {
+    const r = await chamar(ctx.app, 'POST', `/api/admin/categorias/${idMecanico}/aprovar`, { token: tokenAdmin });
+    assert.equal(r.status, 200);
+    assert.equal(r.corpo.categoria.status, 'APROVADA');
+
+    const lista = await chamar(ctx.app, 'GET', '/api/categorias');
+    assert.equal(lista.corpo.categorias.find((c) => c.nome === 'Mecânico').totalPrestadores, 2);
+    const busca = await chamar(ctx.app, 'GET', '/api/prestadores?q=zeca');
+    assert.equal(busca.corpo.prestadores.length, 1);
+
+    const pendentes = await chamar(ctx.app, 'GET', '/api/admin/categorias/pendentes', { token: tokenAdmin });
+    assert.equal(pendentes.corpo.categorias.length, 0);
+  });
+
+  test('decidir de novo (ou com id inválido) dá 404', async () => {
+    assert.equal((await chamar(ctx.app, 'POST', `/api/admin/categorias/${idMecanico}/rejeitar`, { token: tokenAdmin })).status, 404);
+    assert.equal((await chamar(ctx.app, 'POST', '/api/admin/categorias/abc/aprovar', { token: tokenAdmin })).status, 404);
+  });
+
+  test('rejeitar mantém o prestador fora das buscas e bloqueia a mesma profissão depois', async () => {
+    const novo = await chamar(ctx.app, 'POST', '/api/auth/cadastro', {
+      corpo: novoPrestador({ email: 'pao@teste.com', nome: 'Pão Padeiro', categoriaId: 'OUTRA', novaCategoria: 'padeiro' }),
+    });
+    assert.equal(novo.status, 201);
+    const pendentes = await chamar(ctx.app, 'GET', '/api/admin/categorias/pendentes', { token: tokenAdmin });
+    const padeiro = pendentes.corpo.categorias.find((c) => c.nome === 'Padeiro');
+
+    const rej = await chamar(ctx.app, 'POST', `/api/admin/categorias/${padeiro.id}/rejeitar`, { token: tokenAdmin });
+    assert.equal(rej.corpo.categoria.status, 'REJEITADA');
+
+    const lista = await chamar(ctx.app, 'GET', '/api/categorias');
+    assert.equal(lista.corpo.categorias.some((c) => c.nome === 'Padeiro'), false);
+    assert.equal((await chamar(ctx.app, 'GET', '/api/prestadores?q=padeiro')).corpo.prestadores.length, 0);
+
+    const outra = await chamar(ctx.app, 'POST', '/api/auth/cadastro', {
+      corpo: novoPrestador({ email: 'pao2@teste.com', categoriaId: 'OUTRA', novaCategoria: 'Padeiro' }),
+    });
+    assert.equal(outra.status, 400);
+    assert.ok(outra.corpo.erro.campos.novaCategoria);
+
+    // O prestador recusado escolhe uma categoria da lista e volta às buscas.
+    const troca = await chamar(ctx.app, 'PUT', '/api/prestadores/eu', {
+      token: novo.corpo.token,
+      corpo: {
+        nome: 'Pão Padeiro', categoriaId: pintura(), cidade: 'Campinas', uf: 'SP', telefone: '(19) 98888-7777',
+        experienciaAnos: 1, descricao: 'Também faço pintura residencial com acabamento fino.',
+      },
+    });
+    assert.equal(troca.status, 200);
+    assert.equal(troca.corpo.prestador.categoria.status, 'APROVADA');
+    assert.equal((await chamar(ctx.app, 'GET', '/api/prestadores?q=padeiro')).corpo.prestadores.length, 1);
+  });
+});
+
+describe('redefinir senha do administrador', () => {
+  test('troca a senha de um admin existente e não mexe em contas que não são admin', async () => {
+    await ctx.seeder.administrador({ nome: 'Chefe', email: 'chefe@teste.com', senha: 'senhaantiga1' });
+    assert.equal(await ctx.seeder.redefinirSenhaAdministrador({ email: 'CHEFE@teste.com', senha: 'senhanova22' }), true);
+
+    const antiga = await chamar(ctx.app, 'POST', '/api/auth/login', { corpo: { email: 'chefe@teste.com', senha: 'senhaantiga1' } });
+    assert.equal(antiga.status, 401);
+    const nova = await chamar(ctx.app, 'POST', '/api/auth/login', { corpo: { email: 'chefe@teste.com', senha: 'senhanova22' } });
+    assert.equal(nova.status, 200);
+    assert.equal(nova.corpo.usuario.tipo, 'ADMIN');
+
+    // camila@teste.com é cliente: a senha dela não pode ser trocada por esse caminho
+    assert.equal(await ctx.seeder.redefinirSenhaAdministrador({ email: 'camila@teste.com', senha: 'invasao123' }), false);
+    const cliente = await chamar(ctx.app, 'POST', '/api/auth/login', { corpo: { email: 'camila@teste.com', senha: '123456' } });
+    assert.equal(cliente.status, 200);
   });
 });

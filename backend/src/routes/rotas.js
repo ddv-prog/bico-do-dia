@@ -7,6 +7,7 @@ export function registrarRotas(api, { controllers, autenticador, limiteAuth }) {
   const limite = { config: { rateLimit: { max: limiteAuth.max, timeWindow: limiteAuth.janela } } };
   const prestadorLogado = { preHandler: autenticador.exigirTipo('PRESTADOR') };
   const logado = { preHandler: autenticador.exigirLogin };
+  const administrador = { preHandler: autenticador.exigirTipo('ADMIN') };
 
   api.get('/saude', async () => ({ status: 'ok' }));
 
@@ -25,6 +26,11 @@ export function registrarRotas(api, { controllers, autenticador, limiteAuth }) {
   api.put('/prestadores/eu', prestadorLogado, prestadores.atualizarMeuPerfil);
   api.post('/prestadores/eu/servicos', prestadorLogado, prestadores.adicionarServico);
   api.delete('/prestadores/eu/servicos/:id', prestadorLogado, prestadores.removerServico);
+
+  // moderação de categorias novas (só administrador)
+  api.get('/admin/categorias/pendentes', administrador, categorias.listarPendentes);
+  api.post('/admin/categorias/:id/aprovar', administrador, categorias.aprovar);
+  api.post('/admin/categorias/:id/rejeitar', administrador, categorias.rejeitar);
 
   // conta (qualquer usuário logado)
   api.put('/usuarios/eu', logado, usuarios.atualizarMeusDados);

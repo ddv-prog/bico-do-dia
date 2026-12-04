@@ -70,6 +70,22 @@ export class Seeder {
     return true;
   }
 
+  /**
+   * Troca a senha de um administrador que já existe (e garante que a conta esteja ATIVA).
+   * Só mexe em contas do tipo ADMIN. Devolve false quando o e-mail não é de um administrador.
+   */
+  async redefinirSenhaAdministrador({ email, senha }) {
+    const senhaHash = await this.passwordHasher.gerarHash(senha);
+    const linhas = await this.db.consultar(
+      `UPDATE usuarios
+          SET senha_hash = $2, status = 'ATIVO', atualizado_em = CURRENT_TIMESTAMP
+        WHERE lower(email) = lower($1) AND tipo_usuario = 'ADMIN'
+        RETURNING id`,
+      [email, senhaHash],
+    );
+    return linhas.length > 0;
+  }
+
   /** Cliente e 8 prestadores de exemplo. Todos usam a senha "demo1234". */
   async demonstracao() {
     const senhaHash = await this.passwordHasher.gerarHash('demo1234');

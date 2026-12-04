@@ -58,6 +58,11 @@ export class PrestadorMapper {
 
   /** Perfil visto pelo próprio prestador, na tela "Meu perfil". */
   static privado(linha, servicos) {
-    return { ...PrestadorMapper.publico(linha, servicos), status: linha.status };
+    const publico = PrestadorMapper.publico(linha, servicos);
+    return {
+      ...publico,
+      status: linha.status,
+      categoria: { ...publico.categoria, status: linha.categoria_status }, // PENDENTE, APROVADA ou REJEITADA
+    };
   }
 }

@@ -1,12 +1,12 @@
 import { escaparLike, normalizarTexto, sqlNormalizado } from '../utils/normalizarTexto.js';
 
-/** Só aparece nas buscas quem tem conta e perfil ATIVOS. */
-const VISIVEL = `p.status = 'ATIVO' AND u.status = 'ATIVO'`;
+/** Só aparece nas buscas quem tem conta e perfil ATIVOS e categoria APROVADA (a consulta precisa do JOIN com "c"). */
+const VISIVEL = `p.status = 'ATIVO' AND u.status = 'ATIVO' AND c.status = 'APROVADA'`;
 
 const BASE_SELECT = `
   SELECT p.id, p.usuario_id, p.nome_profissional, p.descricao, p.cidade, p.uf,
          p.experiencia_anos, p.status,
-         c.id AS categoria_id, c.nome AS categoria_nome,
+         c.id AS categoria_id, c.nome AS categoria_nome, c.status AS categoria_status,
          u.telefone
     FROM prestadores p
     JOIN usuarios u   ON u.id = p.usuario_id
@@ -73,7 +73,9 @@ export class PrestadorRepository {
   async listarCidades() {
     const linhas = await this.db.consultar(
       `SELECT DISTINCT p.cidade
-         FROM prestadores p JOIN usuarios u ON u.id = p.usuario_id
+         FROM prestadores p
+         JOIN usuarios u   ON u.id = p.usuario_id
+         JOIN categorias c ON c.id = p.categoria_id
         WHERE ${VISIVEL}
         ORDER BY p.cidade`,
     );

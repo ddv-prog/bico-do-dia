@@ -26,6 +26,19 @@ export class Regras {
       && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(valor);
   }
 
+  /**
+   * Limpa o nome de uma profissão digitada pela pessoa: tira espaços repetidos, deixa só a
+   * primeira letra maiúscula ("MECÂNICO" -> "Mecânico") e aceita apenas letras, espaços e - ' / .
+   * Devolve '' quando o texto não serve (muito curto, muito longo ou com caracteres estranhos).
+   */
+  static nomeDeCategoria(valor) {
+    const limpo = Regras.texto(valor).replace(/\s+/g, ' ');
+    if (limpo.length < 3 || limpo.length > 60) return '';
+    if (!/^\p{L}[\p{L} '’\-/.]*$/u.test(limpo)) return '';
+    const minusculo = limpo.toLocaleLowerCase('pt-BR');
+    return minusculo.charAt(0).toLocaleUpperCase('pt-BR') + minusculo.slice(1);
+  }
+
   /** Garante que o corpo da requisição é um objeto, mesmo quando vem vazio. */
   static objeto(corpo) {
     return corpo !== null && typeof corpo === 'object' && !Array.isArray(corpo) ? corpo : {};

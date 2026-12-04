@@ -19,7 +19,7 @@ export class AuthService {
   async cadastrar(corpo) {
     const dados = CadastroValidator.validar(corpo);
 
-    if (dados.tipo === 'PRESTADOR') {
+    if (dados.tipo === 'PRESTADOR' && !dados.novaCategoria) {
       const categoria = await this.categoriaRepository.buscarAtivaPorId(dados.categoriaId);
       if (!categoria) throw new ErroValidacao({ categoriaId: 'Escolha uma categoria válida.' });
     }
@@ -37,16 +37,38 @@ export class AuthService {
           { nome: dados.nome, email: dados.email, senhaHash, telefone: dados.telefone, tipo: dados.tipo },
           tx,
         );
+        let categoriaEmAnalise = false;
         if (dados.tipo === 'PRESTADOR') {
-          await this.prestadorRepository.criar({ ...dados, usuarioId: usuario.id }, tx);
+          let categoriaId = dados.categoriaId;
+          if (dados.novaCategoria) {
+            const categoria = await this.obterOuCriarCategoria(dados.novaCategoria, tx);
+            categoriaId = categoria.id;
+            categoriaEmAnalise = categoria.status === 'PENDENTE';
+          }
+          await this.prestadorRepository.criar({ ...dados, categoriaId, usuarioId: usuario.id }, tx);
         }
-        return usuario;
+        return { usuario, categoriaEmAnalise };
       });
     } catch (erro) {
       // 23505 = violação de unicidade (duas pessoas cadastrando o mesmo e-mail ao mesmo tempo)
       if (erro.code === '23505') throw new Conflito(MENSAGEM_EMAIL_EM_USO, { email: MENSAGEM_EMAIL_EM_USO });
       throw erro;
     }
+  }
+
+  /**
+   * Profissão digitada em "Outra": reaproveita a categoria se já existir (evita duplicar
+   * "Mecânico" e "mecanico") e cria uma nova, PENDENTE de aprovação, só quando ainda não existe.
+   * Devolve a categoria inteira (o chamador usa o id e o status).
+   */
+  async obterOuCriarCategoria(nome, executor) {
+    const existente = (await this.categoriaRepository.buscarPorNome(nome, executor))
+      ?? (await this.categoriaRepository.criar(nome, executor))
+      ?? (await this.categoriaRepository.buscarPorNome(nome, executor));
+    if (!existente?.ativo || existente.status === 'REJEITADA') {
+      throw new ErroValidacao({ novaCategoria: 'Esta profissão não está disponível. Escolha outra da lista.' });
+    }
+    return existente;
   }
 
   async entrar(corpo) {

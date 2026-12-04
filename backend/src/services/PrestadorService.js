@@ -44,8 +44,11 @@ export class PrestadorService {
     const prestador = await this.exigirPrestador(usuario);
     const dados = PrestadorValidator.validarPerfil(corpo);
 
-    const categoria = await this.categoriaRepository.buscarAtivaPorId(dados.categoriaId);
-    if (!categoria) throw new ErroValidacao({ categoriaId: 'Escolha uma categoria válida.' });
+    // Quem está com a categoria em análise pode seguir editando o perfil; para trocar, só entre as aprovadas.
+    if (dados.categoriaId !== prestador.categoria_id) {
+      const categoria = await this.categoriaRepository.buscarAtivaPorId(dados.categoriaId);
+      if (!categoria) throw new ErroValidacao({ categoriaId: 'Escolha uma categoria válida.' });
+    }
 
     await this.db.transacao(async (tx) => {
       await this.prestadorRepository.atualizar(prestador.id, dados, tx);
